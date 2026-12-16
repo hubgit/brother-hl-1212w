@@ -1,4 +1,4 @@
-name: Test and release macOS driver
+name: Test macOS driver
 
 on: [push, pull_request]
 
@@ -15,68 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Only tag builds need the history of main for the ancestry check.
-          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
-      - name: Verify release commit and version
-        id: verify_tag
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
-        run: |
-          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
-            echo "::error::Release tags must point to a commit in the history of main"
-            exit 1
-          fi
-          if [ "$GITHUB_REF_NAME" != "v$(cat VERSION)" ]; then
-            echo "::error::Release tag must match v$(cat VERSION)"
-            exit 1
-          fi
       - name: Build and test the installer
         run: make test
       - name: Test with AddressSanitizer and UndefinedBehaviorSanitizer
         run: make test-sanitize
-      - name: Prepare release assets
-        id: assets
-        if: steps.verify_tag.outcome == 'success'
-        run: |
-          version=${GITHUB_REF_NAME#v}
-          make source
-          mkdir build/release
-          cp build/Brother-HL-1212W.pkg "build/release/Brother-HL-1212W-$version.pkg"
-          cp "build/brother-hl-1212w-$version-source.zip" build/release/
-          cd build/release
-          shasum -a 256 *.pkg *.zip > SHA256SUMS
-      - name: Upload tested release assets
-        if: steps.assets.outcome == 'success'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-assets
-          path: build/release/
-          if-no-files-found: error
-          compression-level: 0
-          overwrite: true
-
-  release:
-    needs: test
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Verify assets and publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-assets
-          sha256sum -c SHA256SUMS
-          version=${GITHUB_REF_NAME#v}
-          readme="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md"
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Brother HL-1212W $GITHUB_REF_NAME" \
-            --notes-file - \
-            "Brother-HL-1212W-$version.pkg" "brother-hl-1212w-$version-source.zip" SHA256SUMS <<EOF
-          For Apple Silicon Macs running macOS 12 or later. [Installation instructions]($readme#install-and-add-the-printer).
-
-          The installer is unsigned and has no Apple notarisation.
-          Physical printing on an HL-1212W remains unverified.
-          EOF

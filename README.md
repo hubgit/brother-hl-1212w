@@ -8,33 +8,34 @@ and runs without Brother software or Rosetta.
 driver on 423 test pages. Physical printing on an HL-1212W remains
 unverified. The installer is unsigned and has no Apple notarisation.
 
-## Install and add the printer
+## Build and test
 
-On an Apple Silicon Mac running macOS 12 or later, download
-`Brother-HL-1212W-<version>.pkg` and `SHA256SUMS` from the same
-[GitHub Release](https://github.com/hubgit/brother-hl-1212w/releases).
-You can also [build the installer locally](#build-and-test).
+Releases are paused. Build the installer locally on an Apple Silicon Mac
+running macOS 12 or later with Xcode Command Line Tools that support C++20.
 
-To check the download, open Terminal in the download folder and run
+Clone the repository or download and extract its source ZIP. Open Terminal
+in the project folder and run
 
 ```sh
-shasum -a 256 Brother-HL-1212W-*.pkg
+make test
 ```
 
-Compare the hash with the line for that filename in `SHA256SUMS`.
-If it differs, discard the download.
+This builds `build/Brother-HL-1212W.pkg` offline and tests its contents
+without installing the driver or sending data to a printer. To build
+without testing, run `make`. Neither command needs administrator privileges.
 
-**Double-click the package in Finder** and follow the macOS Installer
-prompts. Authenticate as an administrator when asked. macOS may block
-the downloaded package because it is unsigned. Review
-[Apple’s guidance](https://support.apple.com/en-us/102445) before proceeding.
+The build and filter tests passed on macOS 27.2.1.
 
-Alternatively, run the following command in the download folder, replacing
-`<version>` with the release version. For a local build, use
-`build/Brother-HL-1212W.pkg` from the repository root.
+## Install and add the printer
+
+In Finder, open the `build` folder and **double-click `Brother-HL-1212W.pkg`**.
+Follow the macOS Installer prompts and authenticate as an administrator
+when asked.
+
+Alternatively, run this command from the project folder in Terminal.
 
 ```sh
-sudo installer -pkg 'Brother-HL-1212W-<version>.pkg' -target /
+sudo installer -pkg build/Brother-HL-1212W.pkg -target /
 ```
 
 Both methods install the same ad hoc signed raster filter and printer
@@ -83,23 +84,6 @@ sudo rmdir /Library/Printers/HL-1212W
 sudo rm /Library/Printers/PPDs/Contents/Resources/Brother-HL-1212W-brlaser.ppd
 sudo pkgutil --forget local.brlaser.hl1212w
 ```
-
-## Build and test
-
-On an Apple Silicon Mac, install Xcode Command Line Tools with C++20
-support. Open Terminal in the repository root and run
-
-```sh
-make test
-```
-
-This builds `build/Brother-HL-1212W.pkg` offline and tests the packaged
-files without installing them or sending anything to a printer. No printer,
-administrator access or Brother software is needed. Run `make` to build
-without running tests.
-
-The deployment target is macOS 12. The build and filter tests passed on
-macOS 27.2.1.
 
 ## Testing
 
@@ -179,35 +163,12 @@ only after confirming that leading blanks were suppressed, all decoded
 dots match and every other compared command agrees. If all pages are
 suppressed, the native filter emits no data.
 
-## Publishing a release
+## Local source archive
 
-[VERSION](VERSION) supplies the version for the filter, printer profile,
-installer metadata and release filenames. In a Git checkout, `make source`
-writes a versioned source ZIP and verifies its SHA-256 checksum in `build/`.
-It archives HEAD by default. If changes are staged it archives the index,
-and it refuses unstaged tracked edits.
-
-Only repository administrators can create, move or delete `v*` tags.
-Before tagging a release, push the release commit to `main` or merge it
-there. Check out that commit, then create and push the tag.
-
-```sh
-tag="v$(cat VERSION)"
-git tag "$tag"
-git push origin "refs/tags/$tag"
-```
-
-GitHub Actions checks that the tagged commit is the tip of `main` or an
-ancestor of it, and that the tag matches `v` followed by the exact version.
-Once both test targets pass on macOS, a separate job verifies the checksums
-and uses the GitHub CLI to publish three assets from that run.
-
-- `Brother-HL-1212W-<version>.pkg` is a renamed copy of the tested installer.
-- `brother-hl-1212w-<version>-source.zip` contains the tagged source.
-- `SHA256SUMS` lists the SHA-256 hashes of both downloads.
-
-Only the release job has write access to repository contents. It uses the
-built-in GitHub Actions token. No local GitHub CLI installation is required.
+In a Git checkout, `make source` creates a source ZIP and verifies its
+SHA-256 checksum in `build/`. It uses [VERSION](VERSION) for the archive
+name. It archives HEAD by default, uses the index if changes are staged,
+and refuses unstaged tracked edits. Nothing is uploaded.
 
 ## Source and licence
 
