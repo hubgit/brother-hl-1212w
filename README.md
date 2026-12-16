@@ -187,8 +187,9 @@ writes a versioned source ZIP and verifies its SHA-256 checksum in `build/`.
 It archives HEAD by default. If changes are staged it archives the index,
 and it refuses unstaged tracked edits.
 
-To publish, commit the intended version and all changes, then tag that
-commit and push the tag to GitHub.
+Only repository administrators can create, move or delete `v*` tags.
+Before tagging a release, push the release commit to `main` or merge it
+there. Check out that commit, then create and push the tag.
 
 ```sh
 tag="v$(cat VERSION)"
@@ -196,10 +197,10 @@ git tag "$tag"
 git push origin "refs/tags/$tag"
 ```
 
-GitHub Actions runs both test targets on macOS and checks that the tag
-matches `v` followed by the exact version. A separate job verifies the
-checksums and uses the GitHub CLI to publish a GitHub Release with three
-assets from that run.
+GitHub Actions checks that the tagged commit is the tip of `main` or an
+ancestor of it, and that the tag matches `v` followed by the exact version.
+Once both test targets pass on macOS, a separate job verifies the checksums
+and uses the GitHub CLI to publish three assets from that run.
 
 - `Brother-HL-1212W-<version>.pkg` is a renamed copy of the tested installer.
 - `brother-hl-1212w-<version>-source.zip` contains the tagged source.

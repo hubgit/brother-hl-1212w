@@ -15,19 +15,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Only tag builds need the history of main for the ancestry check.
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
+      - name: Verify release commit and version
+        id: verify_tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
+        run: |
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::Release tags must point to a commit in the history of main"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "v$(cat VERSION)" ]; then
+            echo "::error::Release tag must match v$(cat VERSION)"
+            exit 1
+          fi
       - name: Build and test the installer
         run: make test
       - name: Test with AddressSanitizer and UndefinedBehaviorSanitizer
         run: make test-sanitize
-      - name: Verify release tag and prepare assets
+      - name: Prepare release assets
         id: assets
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
+        if: steps.verify_tag.outcome == 'success'
         run: |
-          version=$(cat VERSION)
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::Release tag must match v$version"
-            exit 1
-          fi
+          version=${GITHUB_REF_NAME#v}
           make source
           mkdir build/release
           cp build/Brother-HL-1212W.pkg "build/release/Brother-HL-1212W-$version.pkg"
