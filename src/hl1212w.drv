@@ -1,0 +1,82 @@
+// This file is part of the brlaser printer driver.
+//
+// Copyright 2013 Peter De Wachter
+//
+// brlaser is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 2 of the License, or
+// (at your option) any later version.
+//
+// brlaser is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with brlaser.  If not, see <http://www.gnu.org/licenses/>.
+
+// Adapted 2026-12-16 from brlaser's HL-1210W series profile for the HL-1212W.
+// Keep the series device ID for discovery and use a private macOS filter path.
+#include <font.defs>
+#include <media.defs>
+Font *
+Manufacturer "Brother"
+ModelName "HL-1212W"
+Version "6.2.8.4"
+Attribute "NickName" "" "Brother HL-1212W (brlaser 6.2.8.4)"
+Attribute "1284DeviceID" "" "MFG:Brother;CMD:PJL,HBP;MDL:HL-1210W series;CLS:PRINTER;CID:Brother Laser Type1;"
+PCFileName "br1212w.ppd"
+Filter application/vnd.cups-raster 33 /Library/Printers/HL-1212W/rastertobrlaser
+
+// Brother renders both standard modes at 300 dpi. The filter expands
+// each sample to 2 x 2 individually screened dots for the 600 dpi mode.
+Option Resolution PickOne AnySetup 10
+  Choice "300dpi/300 DPI" "<</HWResolution[300 300]/cupsColorSpace 3/cupsBitsPerColor 8/cupsInteger12 0>>setpagedevice"
+  *Choice "600dpi/600 DPI" "<</HWResolution[300 300]/cupsColorSpace 3/cupsBitsPerColor 8/cupsInteger12 2>>setpagedevice"
+  Choice "1200x600dpi/HQ1200" "<</HWResolution[1200 1200]/cupsColorSpace 3/cupsBitsPerColor 8/cupsInteger12 1>>setpagedevice"
+
+HWMargins 12 12 12 12
+*MediaSize A4
+MediaSize Letter
+MediaSize Legal
+MediaSize Executive
+MediaSize A5
+MediaSize A5Rotated
+MediaSize ISOB5
+MediaSize FanFoldGermanLegal
+
+*MediaType 1 "REGULAR/Plain paper"
+MediaType 10 "RECYCLED/Recycled paper"
+
+Option "brlaserHalftone/Graphics quality" PickOne AnySetup 10
+  *Choice Graphics/Graphics "<</cupsInteger13 0>>setpagedevice"
+  Choice Text/Text "<</cupsInteger13 1>>setpagedevice"
+
+Option "brlaserImprove/Improve print output" PickOne AnySetup 10
+  *Choice Off/Off "<</cupsInteger14 0>>setpagedevice"
+  Choice "Curl/Reduce paper curl" "<</cupsInteger14 1>>setpagedevice"
+  Choice "Fix/Improve toner fixing" "<</cupsInteger14 2>>setpagedevice"
+
+Option "brlaserSkipBlank/Skip blank pages" Boolean AnySetup 10
+  *Choice False/Off "<</cupsInteger15 0>>setpagedevice"
+  Choice True/On "<</cupsInteger15 1>>setpagedevice"
+
+Option "brlaserEconomode/Toner save mode" Boolean AnySetup 10
+  *Choice False/Off "<</cupsInteger10 0>>setpagedevice"
+  Choice True/On "<</cupsInteger10 1>>setpagedevice"
+
+Option "brlaserDensityAdjust/Toner Density" PickOne AnySetup 10
+  *Choice "Default/Printer Default" "<</cupsInteger11 0>>setpagedevice"
+  Choice "94/-6 (lighter)" "<</cupsInteger11 94>>setpagedevice"
+  Choice "95/-5 (lighter)" "<</cupsInteger11 95>>setpagedevice"
+  Choice "96/-4 (lighter)" "<</cupsInteger11 96>>setpagedevice"
+  Choice "97/-3 (lighter)" "<</cupsInteger11 97>>setpagedevice"
+  Choice "98/-2 (lighter)" "<</cupsInteger11 98>>setpagedevice"
+  Choice "99/-1 (lighter)" "<</cupsInteger11 99>>setpagedevice"
+  Choice "100/0" "<</cupsInteger11 100>>setpagedevice"
+  Choice "101/+1 (darker)" "<</cupsInteger11 101>>setpagedevice"
+  Choice "102/+2 (darker)" "<</cupsInteger11 102>>setpagedevice"
+  Choice "103/+3 (darker)" "<</cupsInteger11 103>>setpagedevice"
+  Choice "104/+4 (darker)" "<</cupsInteger11 104>>setpagedevice"
+  Choice "105/+5 (darker)" "<</cupsInteger11 105>>setpagedevice"
+  Choice "106/+6 (darker)" "<</cupsInteger11 106>>setpagedevice"
