@@ -22,8 +22,8 @@
 Font *
 Manufacturer "Brother"
 ModelName "HL-1212W"
-Version "6.2.8.4"
-Attribute "NickName" "" "Brother HL-1212W (brlaser 6.2.8.4)"
+Version "@VERSION@"
+Attribute "NickName" "" "Brother HL-1212W (brlaser @VERSION@)"
 Attribute "1284DeviceID" "" "MFG:Brother;CMD:PJL,HBP;MDL:HL-1210W series;CLS:PRINTER;CID:Brother Laser Type1;"
 PCFileName "br1212w.ppd"
 Filter application/vnd.cups-raster 33 /Library/Printers/HL-1212W/rastertobrlaser

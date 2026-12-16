@@ -4,14 +4,14 @@ An unofficial, native arm64 CUPS driver for the **Brother HL-1212W** on
 macOS. It uses [brlaser](https://github.com/Owl-Maintain/brlaser/releases/tag/v6.2.8)
 and runs without Brother software or Rosetta.
 
-**Testing status for 6.2.8.4** — The decoded print data matched Brother's
+**Testing status** — The decoded print data matched Brother's
 driver on 423 test pages. Physical printing on an HL-1212W remains
 unverified. The installer is unsigned and has no Apple notarisation.
 
 ## Build and test
 
-On an Apple Silicon Mac with Xcode Command Line Tools installed, open
-Terminal in the repository root and run
+On an Apple Silicon Mac, install Xcode Command Line Tools with C++20
+support. Open Terminal in the repository root and run
 
 ```sh
 make test
@@ -48,8 +48,9 @@ In **System Settings → Printers & Scanners**, add a printer.
   **HP Jetdirect – Socket** (port 9100) and leave Queue blank.
 
 For either connection, choose **Use → Select Software**, search for
-**Brother HL-1212W (brlaser 6.2.8.4)** and add it. Print a text page and
-a graphics-heavy PDF to check the result.
+**Brother HL-1212W** and select the brlaser entry with the version shown
+in [VERSION](VERSION). Print a text page and a graphics-heavy PDF to check
+the result.
 
 ### Upgrading
 
@@ -87,13 +88,18 @@ sudo pkgutil --forget local.brlaser.hl1212w
 
 `make test` extracts the installer, checks its two files and exercises all
 eight paper sizes. Synthetic cases cover smoothing, per-page copies, job
-titles, blank-page suppression and truncated input. The GitHub Actions
-workflow runs the same command on macOS for pushes and pull requests.
+titles, blank-page suppression and truncated input. The tests also check
+the filter, PPD and installer versions against [VERSION](VERSION).
+
+Run `make test-sanitize` to exercise the filter and test programs with
+AddressSanitizer and UndefinedBehaviorSanitizer. These binaries stay in
+`build/sanitize/` and are never packaged. GitHub Actions runs both test
+targets on `xcode-27` with warnings treated as errors.
 
 ### Comparison with the Brother driver
 
-The following results are from separate local comparisons of 6.2.8.4
-against the Brother HL-1210W series driver (PPD 4.0.4). The comparison
+The following results are from separate local comparisons against the
+Brother HL-1210W series driver (PPD 4.0.4). The comparison
 tools, vendor files and captured print jobs are outside this repository.
 
 | Test set | Jobs | Output pages | Differing dots |
@@ -155,6 +161,21 @@ job byte-for-byte unchanged. The fuzzer accepts this header difference
 only after confirming that leading blanks were suppressed, all decoded
 dots match and every other compared command agrees. If all pages are
 suppressed, the native filter emits no data.
+
+## Preparing a source release
+
+[VERSION](VERSION) supplies the version for the filter, generated printer
+profile, installer metadata and source ZIP. The installer filename stays
+`Brother-HL-1212W.pkg`.
+
+In a Git checkout, `make source` writes a versioned source ZIP and verifies
+its SHA-256 checksum in `build/`. It archives HEAD by default. If changes
+are staged it archives the index, and it refuses unstaged tracked edits.
+
+A tag named `v` followed by the exact contents of `VERSION` triggers the
+release steps after both test targets pass. Download the source ZIP and
+checksum from the workflow's artifacts. Publishing a GitHub release and
+distributing a signed installer remain separate steps.
 
 ## Source and licence
 

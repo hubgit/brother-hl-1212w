@@ -1,6 +1,6 @@
-#!/bin/sh
-# Check the packaged files and print to disk without configuring a queue.
-set -eu
+#!/bin/bash
+# Exercise the packaged or instrumented driver without configuring a queue.
+set -euo pipefail
 export LC_ALL=C
 tmp=$(mktemp -d "$PWD/build/test.XXXXXX")
 cleanup() {
@@ -8,17 +8,30 @@ cleanup() {
     rm -rf "$tmp"
 }
 trap cleanup EXIT
-pkgutil --expand-full "$1" "$tmp/pkg"
-grep -q 'hostArchitectures="arm64"' "$tmp/pkg/Distribution"
-component="$tmp/pkg/driver.pkg"
-test ! -e "$component/Scripts"
-test "$(find "$component/Payload" -type f | wc -l)" -eq 2
-filter="$component/Payload$2"
-export PPD="$component/Payload$3"
+bin=${1:-}
+version=$(cat VERSION)
+if [ "$#" -eq 4 ]; then
+    pkgutil --expand-full "$2" "$tmp/pkg"
+    grep -q 'hostArchitectures="arm64"' "$tmp/pkg/Distribution"
+    component="$tmp/pkg/driver.pkg"
+    test ! -e "$component/Scripts"
+    test "$(find "$component/Payload" -type f | wc -l)" -eq 2
+    test "$(/usr/bin/xmllint --xpath 'string(/pkg-info/@version)' "$component/PackageInfo")" = "$version"
+    filter="$component/Payload$3"
+    export PPD="$component/Payload$4"
+elif [ "$#" -eq 1 ]; then
+    filter="$bin/rastertobrlaser"
+    export PPD="$PWD/build/br1212w.ppd"
+else
+    echo "Usage: $0 binary-dir [package filter-path ppd-path]" >&2
+    exit 2
+fi
 lipo "$filter" -verify_arch arm64
 codesign --verify "$filter"
 cupstestppd -I filters "$PPD"
 grep -Fq '*ModelName: "Brother HL-1212W"' "$PPD"
+grep -Fqx "*FileVersion: \"$version\"" "$PPD"
+grep -Fqx "*NickName: \"Brother HL-1212W (brlaser $version)\"" "$PPD"
 
 printf 'Brother HL-1212W print test\n' |
     /usr/libexec/cups/filter/cgtexttopdf 1 user test 1 "" > "$tmp/page.pdf" 2> "$tmp/pdf.log"
@@ -26,8 +39,8 @@ printf 'Brother HL-1212W print test\n' |
 check_page() {
     paper=$1 code=$2 resolution=$3 dpi=$4
     options="PageSize=$paper Resolution=$resolution${5:+ $5}"
-    /usr/libexec/cups/filter/cgpdftoraster 1 user test 1 "$options" "$tmp/page.pdf" > "$tmp/page.ras" 2> "$tmp/raster.log"
-    "$filter" 1 user test 1 "$options" < "$tmp/page.ras" > "$tmp/job" 2> "$tmp/filter.log"
+    /usr/libexec/cups/filter/cgpdftoraster 1 user test 1 "$options" "$tmp/page.pdf" 2>"$tmp/raster.log" |
+        "$filter" 1 user test 1 "$options" > "$tmp/job" 2> "$tmp/filter.log"
     if grep -iE 'error|corrupt' "$tmp/filter.log"; then exit 1; fi
     test "$(wc -c < "$tmp/job")" -gt 1000
     grep -aFxq "@PJL SET PAPER = $code" "$tmp/job"
@@ -69,14 +82,13 @@ check_page A5 A5 600dpi 600
 check_page Executive EXECUTIVE 600dpi 600
 check_page Legal LEGAL 600dpi 600
 
-clang++ -std=c++11 -Isrc tests/smoothing.cc -o "$tmp/edges"
-"$tmp/edges"
+"$bin/smoothing"
 echo "PASS mirrored edges, unequal steps, page boundaries and greys"
 
 # Check the complete wire format on a deterministic, multi-page greyscale job.
-clang++ -std=c++11 tests/raster.cc -lcups -o "$tmp/fixture"
-"$tmp/fixture" > "$tmp/sample.ras"
+"$bin/raster" > "$tmp/sample.ras"
 "$filter" 1 user test 1 "" "$tmp/sample.ras" > "$tmp/job" 2> "$tmp/filter.log"
+grep -Fxq "INFO: brother-hl-1212w version $version" "$tmp/filter.log"
 test "$(grep -c '^PAGE:' "$tmp/filter.log")" = 6
 grep -aFxq '@PJL SET JOBNAME="test"' "$tmp/job"
 grep -aFxq '@PJL JOB NAME="test"' "$tmp/job"
@@ -87,7 +99,7 @@ echo "cf0559346810237804cd2d5d4090a483afed510e5c79fdc8ade2d09c8803b5bb  $tmp/job
 # Automatic paper selection belongs to the first printed page, even if
 # the input starts with blanks. Compare the complete job, including PJL.
 print_sequence() {
-    "$tmp/fixture" "$1" > "$tmp/sequence.ras"
+    "$bin/raster" "$1" > "$tmp/sequence.ras"
     "$filter" 1 user test 1 "" "$tmp/sequence.ras" > "$tmp/sequence.job" 2> "$tmp/filter.log"
 }
 # The fixture uses 2 for a 600 dpi graphics page and b for a blank.
@@ -116,4 +128,5 @@ if "$filter" 1 user test 1 "" "$tmp/short.ras" > /dev/null 2>"$tmp/short.log"; t
     echo "Truncated raster accepted" >&2
     exit 1
 fi
+grep -Fxq 'ERROR: Incomplete raster on page 1.' "$tmp/short.log"
 echo "PASS raster data, blank suppression and truncated input"

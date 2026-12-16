@@ -1,2 +1,5 @@
-#define PACKAGE "Owl-Maintain/brlaser"
-#define VERSION "6.2.8.4"
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+
+// VERSION is supplied by the build from the repository's VERSION file.
+#define PACKAGE "brother-hl-1212w"

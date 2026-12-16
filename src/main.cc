@@ -30,20 +30,13 @@
 #include "debug.h"
 #include "raster.h"
 
-#ifndef O_BINARY
-#define O_BINARY 0
-#endif
-
-
 namespace {
 
 volatile sig_atomic_t interrupted = 0;
 
-
-void sigterm_handler(int sig) {
+void sigterm_handler(int) {
   interrupted = 1;
 }
-
 
 page_params build_page_params(const cups_page_header2_t &h, unsigned dpi) {
   static const std::map<std::string, std::string> sizes = {
@@ -71,7 +64,6 @@ page_params build_page_params(const cups_page_header2_t &h, unsigned dpi) {
 
 }  // namespace
 
-
 int main(int argc, char *argv[]) {
   fprintf(stderr, "INFO: %s version %s\n", PACKAGE, VERSION);
 
@@ -88,19 +80,12 @@ int main(int argc, char *argv[]) {
 
   int fd = STDIN_FILENO;
   if (job_filename) {
-    fd = open(job_filename, O_RDONLY | O_BINARY);
+    fd = open(job_filename, O_RDONLY);
     if (fd < 0) {
       fprintf(stderr, "ERROR: " PACKAGE ": Unable to open raster file\n");
       return 1;
     }
   }
-
-#ifdef __OpenBSD__
-  if (pledge("stdio", nullptr) != 0) {
-    fprintf(stderr, "ERROR: " PACKAGE ": pledge failed\n");
-    return 1;
-  }
-#endif
 
   cups_raster_t *ras = cupsRasterOpen(fd, CUPS_RASTER_READ);
   if (!ras) {
